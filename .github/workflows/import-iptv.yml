@@ -1,0 +1,23 @@
+name: Importar listas IPTV
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/merge-playlists.py
+      - name: Guardar lista
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mbox_free.m3u
+          if ! git diff --cached --quiet; then
+            git commit -m "Import public IPTV playlist links"
+            git push
+          fi
