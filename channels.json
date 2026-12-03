@@ -9,7 +9,8 @@
       "url": "https://raw.githubusercontent.com/Maurobrito21/mbox-free-/main/diagnostic/bars.m3u8",
       "officialUrl": "https://github.com/Maurobrito21/mbox-free-",
       "authorization": "Señal de prueba generada para MBox Free con barras de color y tono de 440 Hz.",
-      "territory": "Mundial"
+      "territory": "Mundial",
+      "tsUrl": "https://raw.githubusercontent.com/Maurobrito21/mbox-free-/main/diagnostic/bars0.ts"
     }
   ]
 }

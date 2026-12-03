@@ -17,6 +17,7 @@ async function approvedChannels(env) {
         ![c.name, c.category, c.authorization, c.territory].every(v => typeof v === "string" && v.trim() && !/[\r\n"]/.test(v)) ||
         ![c.url, c.officialUrl].every(v => typeof v === "string" && !/\s/.test(v) && new URL(v).protocol === "https:") ||
         (groups.has(c.categoryId) && groups.get(c.categoryId) !== c.category)) throw new Error("Invalid channel");
+    if (c.tsUrl && new URL(c.tsUrl).protocol !== "https:") throw new Error("Invalid TS source");
     ids.add(c.id);
     groups.set(c.categoryId, c.category);
   }
@@ -37,8 +38,8 @@ function account(u, env) {
 async function handle(request, env) {
   const u = new URL(request.url);
   if (!["GET", "HEAD"].includes(request.method)) return json({error:"method not allowed"},405);
-  if (["/","/health"].includes(u.pathname)) return json({service:"MBox Free",status:"online",version:"1.1.0",experimental:true});
-  const live = /^\/live\/([^/]+)\/([^/]+)\/(\d+)\.(m3u8|ts)$/.exec(u.pathname);
+  if (["/","/health"].includes(u.pathname)) return json({service:"MBox Free",status:"online",version:"1.1.1",experimental:true});
+  const live = /^\/(?:live\/)?([^/]+)\/([^/]+)\/(\d+)(?:\.(?:m3u8|ts))?$/.exec(u.pathname);
   if (!live && !["/player_api.php","/get.php"].includes(u.pathname)) return json({error:"not found"},404);
   if (!env.FREE_USERNAME || !env.FREE_PASSWORD) return json({error:"not configured"},503);
   let user = u.searchParams.get("username"), pass = u.searchParams.get("password");
@@ -74,7 +75,9 @@ async function handle(request, env) {
   const {channels, groups} = catalog;
   if (live) {
     const channel = channels.find(c => c.id === Number(live[3]));
-    return channel ? new Response(null,{status:302,headers:{...headers,Location:channel.url}}) : json({error:"unknown stream"},404);
+    if (!channel) return json({error:"unknown stream"},404);
+    const target = u.pathname.endsWith(".m3u8") ? channel.url : (channel.tsUrl || channel.url);
+    return new Response(null,{status:302,headers:{...headers,Location:target}});
   }
   if (u.pathname === "/get.php") {
     const lines = channels.flatMap(c => [`#EXTINF:-1 group-title="${c.category}",${c.name}`,c.url]);
