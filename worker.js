@@ -26,7 +26,7 @@ async function approvedChannels(env) {
 function account(u, env) {
   const now = new Date();
   return {
-    user_info: {username: env.FREE_USERNAME, password: env.FREE_PASSWORD, auth: 1, status: "Active",
+    user_info: {username: env.FREE_USERNAME, auth: 1, status: "Active",
       exp_date: null, is_trial: "0", allowed_output_formats: ["m3u8"]},
     server_info: {url: u.hostname, port: u.port || (u.protocol === "https:" ? "443" : "80"),
       https_port: u.protocol === "https:" ? (u.port || "443") : "443", server_protocol: u.protocol.slice(0,-1),
@@ -37,7 +37,7 @@ function account(u, env) {
 async function handle(request, env) {
   const u = new URL(request.url);
   if (!["GET", "HEAD"].includes(request.method)) return json({error:"method not allowed"},405);
-  if (["/","/health"].includes(u.pathname)) return json({service:"MBox Free",status:"online",experimental:true});
+  if (["/","/health"].includes(u.pathname)) return json({service:"MBox Free",status:"online",version:"1.1.0",experimental:true});
   const live = /^\/live\/([^/]+)\/([^/]+)\/(\d+)\.(m3u8|ts)$/.exec(u.pathname);
   if (!live && !["/player_api.php","/get.php"].includes(u.pathname)) return json({error:"not found"},404);
   if (!env.FREE_USERNAME || !env.FREE_PASSWORD) return json({error:"not configured"},503);
@@ -55,6 +55,18 @@ async function handle(request, env) {
     if (!action) return json(account(u,env));
     if (["get_vod_categories","get_vod_streams","get_series_categories","get_series"].includes(action)) return json([]);
     if (!["get_live_categories","get_live_streams"].includes(action)) return json({error:"unsupported action"},501);
+  }
+  // Retain the existing standalone playlist configured by the operator.
+  if (u.pathname === "/get.php" && env.PLAYLIST_URL) {
+    try {
+      const source = new URL(env.PLAYLIST_URL);
+      if (source.protocol !== "https:") return json({error:"invalid playlist URL"},503);
+      const upstream = await fetch(source, {signal: AbortSignal.timeout(10000)});
+      if (!upstream.ok) return json({error:"playlist unavailable"},502);
+      const playlist = await upstream.text();
+      if (!playlist.startsWith("#EXTM3U")) return json({error:"invalid playlist"},502);
+      return new Response(playlist,{headers:{...headers,"Content-Type":"audio/x-mpegurl; charset=utf-8"}});
+    } catch { return json({error:"playlist unavailable"},502); }
   }
   let catalog;
   try { catalog = await approvedChannels(env); }
